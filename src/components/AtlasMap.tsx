@@ -119,6 +119,7 @@ export function AtlasMap({area,highlight}:{area:Area;highlight:Category|null}) {
   },[expanded,menu])
   if(!geo)return <div className="empty-map panel"><MapPinned size={38}/><h3>برای این شهر مختصات پیدا نشد</h3><p>نام و شهرستان در فهرست شهرها ثبت شده‌اند.</p></div>
   const available=(Object.keys(categories) as Category[]).filter(kind=>geo.places.some(place=>place[0]===kind))
+  const hasShape=Boolean(geo.outline.length||area.id)
   return <div className="map-space" id="map">
     <section className={`map-box ${expanded?'expanded':''}`} aria-label={'نقشهٔ '+area.name}>
       <div className="map-canvas" dir="ltr" ref={container} onClick={()=>setMenu(false)}/>
@@ -136,7 +137,7 @@ export function AtlasMap({area,highlight}:{area:Area;highlight:Category|null}) {
           {selected.length>0&&<button onClick={()=>setSelected([])}>پاک کردن انتخاب‌ها</button>}
         </div>}
       </div>
-      <div className="map-caption"><i className={!shape?'point':!geo.outline.length?'dashed':''}/>{!shape?'مرکز شهر':!geo.outline.length?'شعاع تحلیلی ۶۰۰ متر':geo.estate?'محدودهٔ مسکونی':area.id?'مرز محله':'مرز شهر'}</div>
+      <div className="map-caption"><i className={!hasShape?'point':!geo.outline.length?'dashed':''}/>{!hasShape?'مرکز شهر':!geo.outline.length?'شعاع تحلیلی ۶۰۰ متر':geo.estate?'محدودهٔ مسکونی':area.id?'مرز محله':'مرز شهر'}</div>
       <a className="attribution" href="https://www.openstreetmap.org/copyright" dir="ltr" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
       {failed&&<a className="map-warning" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/#map=15/${geo.point[1]}/${geo.point[0]}`}>نقشهٔ پایه در دسترس نیست · مشاهده در OSM</a>}
     </section>
