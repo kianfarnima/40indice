@@ -1,4 +1,5 @@
 import { checklist } from './checklist'
+import { ARA, araFor, araIndicator, type AraIndicatorValue } from './ara'
 
 export type Point = [number, number]
 export const categories = {
@@ -100,26 +101,31 @@ export function calculate(code: string, inputs: number[]): number | null {
 }
 
 export function reportFor(area: Area, findings: Findings) {
+  const ara = araFor(area)
   return checklist.map(item => {
     const inputs = area.geography?.metrics[item.code]
     const finding = findings[item.code]
-    const value = inputs ? calculate(item.code,inputs) : finding?.confirmed ? finding.value : null
+    const computed = inputs ? calculate(item.code,inputs) : finding?.confirmed ? finding.value : null
+    const fromAra = computed === null && ara ? araIndicator(item.code, ara) : null
+    const value = computed !== null ? computed : fromAra ? fromAra.value : null
     const status = value !== null ? 0 : surveyCodes.has(item.code) ? 1 : 2
     const estimate = Boolean(inputs && (item.code!=='P2'||!area.geography?.outline.length))
-    return { ...item, value, inputs, finding, status, estimate }
+    return { ...item, value, inputs, finding, status, estimate, ara: fromAra }
   })
 }
 export type Row = ReturnType<typeof reportFor>[number]
 export function sourceFor(row: Row) {
   if (row.inputs) return ['P2','N2'].includes(row.code) ? 'OpenStreetMap' : 'OpenStreetMap + WorldPop'
+  if (row.ara) return 'بستهٔ دادهٔ آرا (رسمی تهران)'
   return row.finding?.confirmed ? row.finding.title : row.source
 }
+export type { AraIndicatorValue }
 export function coverage(rows: Row[], code: string) {
   return rows.filter(row=>row.code[0]===code[0] && row.value!==null).length
 }
 export function download(area: Area, rows: Row[]) {
   const head = ['شهر','محله','محدوده','کد','سرمایه','شاخص','تعریف','نقش','وضعیت','مقدار','واحد','داده‌های ورودی','منبع مورد نیاز','منبع داده','تاریخ منبع','توضیح','پیوند','کفایت پوشش سرمایه','تناوب','تفکیک عدالت']
-  const matrix = rows.map(row=>[area.city,area.name,!area.geography?'نامشخص':area.geography.outline.length?'نقشه':'شعاع ۶۰۰ متر',row.code,row.group,row.title,row.formula,row.role,row.estimate?'برآورد مکانی':row.value===null?'MISSING':'محاسبه‌شده',row.value??'',units[row.code]||'درصد',row.inputs?.join(' / ')??(row.finding?.confirmed?row.finding.inputs.join(' / '):''),row.source,row.value===null?'':sourceFor(row),row.inputs?(['N2','P2'].includes(row.code)?'2026-12-17':'2026-12-17 / 2025'):row.finding?.confirmed?row.finding.year:'',row.inputs?locationMethods[row.code]:row.finding?.confirmed?row.finding.evidence:labels[row.status],row.inputs?sources.osm+(['N2','P2'].includes(row.code)?'':' '+sources.world):row.finding?.confirmed?row.finding.url:'',coverage(rows,row.code)>=3?'کافی':'INSUFFICIENT_COVERAGE',row.frequency,row.equity])
+  const matrix = rows.map(row=>[area.city,area.name,!area.geography?'نامشخص':area.geography.outline.length?'نقشه':'شعاع ۶۰۰ متر',row.code,row.group,row.title,row.formula,row.role,row.ara?'ورودی آرا':row.estimate?'برآورد مکانی':row.value===null?'MISSING':'محاسبه‌شده',row.value??'',units[row.code]||'درصد',row.inputs?.join(' / ')??(row.finding?.confirmed?row.finding.inputs.join(' / '):''),row.source,row.value===null?'':sourceFor(row),row.inputs?(['N2','P2'].includes(row.code)?'2026-12-17':'2026-12-17 / 2025'):row.ara?'ARA':row.finding?.confirmed?row.finding.year:'',row.inputs?locationMethods[row.code]:row.ara?'بستهٔ دادهٔ آرا: '+row.ara.note:row.finding?.confirmed?row.finding.evidence:labels[row.status],row.inputs?sources.osm+(['N2','P2'].includes(row.code)?'':' '+sources.world):row.ara?ARA.catalog.readme:row.finding?.confirmed?row.finding.url:'',coverage(rows,row.code)>=3?'کافی':'INSUFFICIENT_COVERAGE',row.frequency,row.equity])
   const location=area.geography
   const keys=Object.keys(demographicFields) as (keyof typeof demographicFields)[]
   const more=['شناسه شهر','طول','عرض','منبع هندسه','مساحت (کیلومتر مربع)','جمعیت برآوردی ۲۰۲۵','تعداد نقاط خدماتی نقشه','استان','شهرستان','شناسه محدوده',...Object.values(demographicFields),'منبع جمعیت']

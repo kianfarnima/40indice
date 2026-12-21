@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ara:build": "node scripts/ara_build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.1",

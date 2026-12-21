@@ -1,13 +1,17 @@
 import { useRef, useState } from 'react'
-import { BarChart3, BookOpen, ChevronDown, Download, FileSpreadsheet, FileJson, Landmark, Map, MapPin, Search, UsersRound, X, Globe, LocateFixed } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { BarChart3, BookOpen, Brain, ChevronDown, Download, FileSpreadsheet, FileJson, Landmark, Map, MapPin, Search, UsersRound, X, Globe, LocateFixed } from 'lucide-react'
 import { capital, SearchPanel } from './SearchPanel'
 import { Overview } from './Overview'
+import { NexusCard } from './NexusCard'
+import { AraPanel } from './AraPanel'
 import { AtlasMap, palette } from './AtlasMap'
 import { initial, totals } from '../lib/initial'
 import { research } from '../lib/research.functions'
-import { boundaryLabel, categories, demographicFields, download, formatted, geoDownload, groups, labels, locationMethods, normalize, number, reportFor, sources, type Area, type Category, type Findings } from '../lib/indicators'
+import { useNexusSave } from '../lib/nexus/useNexusSave'
+import { boundaryLabel, categories, demographicFields, download, formatted, geoDownload, groups, labels, locationMethods, normalize, number, reportFor, sources, type Area, type Category, type Findings, type Row } from '../lib/indicators'
 
-const tabs=[{label:'شاخص‌های محله',icon:BarChart3},{label:'آمار جمعیتی',icon:UsersRound},{label:'خدمات و امکانات',icon:Landmark},{label:'اطلاعات مکانی',icon:LocateFixed}]
+const tabs=[{label:'شاخص‌های محله',icon:BarChart3},{label:'آمار جمعیتی',icon:UsersRound},{label:'خدمات و امکانات',icon:Landmark},{label:'اطلاعات مکانی',icon:LocateFixed},{label:'عامل فراشناختی',icon:Brain}]
 const scrollToSection=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})
 
 function Guide({close}:{close:()=>void}) {
@@ -22,6 +26,8 @@ function Guide({close}:{close:()=>void}) {
     <h3>۴۰ شاخص در ۸ سرمایه</h3>
     <p>با باز کردن هر ردیف، تعریف، روش و ورودی‌ها را ببینید. شاخص محاسبه‌شده می‌تواند برآورد مکانی باشد. نبود داده به معنی صفر نیست؛ برای بعضی شاخص‌ها پیمایش یا دادهٔ ثبتی لازم است. گزارش هر سرمایه با کمتر از سه شاخص، پوشش ناکافی دارد.</p>
     <p>در پژوهش آنلاین، نام شهر، محله و شاخص‌های خالی برای یافتن و خواندن اسناد به سرویس‌های Tavily و Firecrawl ارسال می‌شود. نتیجه فقط با تأیید شما و تا تغییر محدوده یا بازخوانی صفحه در گزارش قرار می‌گیرد.</p>
+    <h3>بستهٔ دادهٔ آرا</h3>
+    <p>داده‌های رسمی و کوچک‌ناحیه‌ای تهران از <a href="/ara-data/README.md" target="_blank" rel="noreferrer">بستهٔ آرا</a> خوانده می‌شوند: اشتغال پایدار، استطاعت مسکن، تحصیلات، روشنایی معابر، جمعیت ۱۳۹۵ و توزیع مرجع ۱۲ شاخص. این لایه‌ها برآورد یا پروکسی‌اند؛ تعریف و کیفیت داده در کنار هر مقدار آمده است. برای محله‌های تهران، H3، E4 و H1 (پروکسی) از این لایه‌ها پر می‌شوند و در خروجی CSV با منبع «بستهٔ دادهٔ آرا» ثبت می‌شوند.</p>
   </div>
 }
 
@@ -37,7 +43,7 @@ function Population({area}:{area:Area}) {
   </div>
 }
 
-function GeographyDetails({area}:{area:Area}) {
+function GeographyDetails({area,rows}:{area:Area;rows:Row[]}) {
   const geo=area.geography
   return <div className="subsection"><h3>{boundaryLabel(area)} · {area.name}</h3>
     <p>استان {area.context?.province} {area.context?.county&&`· شهرستان ${area.context.county}`} · شناسهٔ شهر <bdi>{geo?.cityId??area.context?.id}</bdi>{area.id?` · شناسهٔ محدوده ${area.id}`:''}</p>
@@ -47,6 +53,7 @@ function GeographyDetails({area}:{area:Area}) {
       {geo.metrics.N2&&<p>سطح سبز ترسیم‌شده: {number(geo.metrics.N2[0])} متر مربع</p>}
       {geo.metrics.P2&&<p>طول شبکهٔ قابل پیاده‌روی: {number(geo.metrics.P2[1]/1000,2)} کیلومتر</p>}
       <button className="outline" onClick={()=>geoDownload(area)}><Download size={17}/>دریافت GeoJSON</button></>}
+    <AraPanel area={area} rows={rows} compact/>
   </div>
 }
 
@@ -65,6 +72,7 @@ export function Dashboard(){
   const version=useRef(0)
   const rows=reportFor(area,findings)
   const places=area.geography?.places??[]
+  useNexusSave(area,rows,findings)
   const visible=rows.filter(row=>(status===-1||row.status===status)&&(!group||group===row.group)&&normalize(row.title+' '+row.code).toLowerCase().includes(normalize(term).toLowerCase()))
     .sort((first,second)=>Number(Boolean(second.finding))-Number(Boolean(first.finding))||first.status-second.status)
   function showIndicators(value=-1){
@@ -89,6 +97,7 @@ export function Dashboard(){
     <a className="brand" href="#atlas"><img src="/favicon.svg" alt=""/>محله‌نما</a>
     <nav>
       <a className="current" href="#atlas"><Map/>اطلس محله‌ها</a>
+      <Link to="/nexus"><Brain/>عامل فراشناختی</Link>
       <button onClick={()=>showIndicators()}><BarChart3/>تحلیل شاخص‌ها</button>
       <button onClick={()=>guide.current?.showModal()}><BookOpen/>راهنما و منابع</button>
     </nav>
@@ -104,7 +113,8 @@ export function Dashboard(){
       <Overview area={area} rows={rows} filter={showIndicators} guide={()=>guide.current?.showModal()}/>
     </div>
     <section className="panel report" id="report">
-      <div className="tabs">{tabs.map(({icon:Icon,label},index)=>!area.id&&(index===0||index===2)?null:<button key={label} aria-pressed={tab===index} onClick={()=>setTab(index)}><Icon/>{label}{index===0&&<b>۴۰</b>}</button>)}</div>
+      <div className="tabs">{tabs.map(({icon:Icon,label},index)=>!area.id&&(index===0||index===2||index===4)?null:<button key={label} aria-pressed={tab===index} onClick={()=>setTab(index)}><Icon/>{label}{index===0&&<b>۴۰</b>}</button>)}</div>
+      {tab===4&&<NexusCard area={area} rows={rows}/>}
       {tab===0&&<>
         <div className="controls">
           <label><Search size={18}/><input aria-label="جست‌وجوی شاخص" placeholder="جست‌وجو در شاخص‌ها…" value={term} onChange={event=>setTerm(event.target.value)}/></label>
@@ -117,6 +127,7 @@ export function Dashboard(){
         {visible.map(row=><details key={area.id+row.code}><summary><bdi>{row.code}</bdi><strong>{row.title}</strong><small>{row.group}</small><b className={'status-'+row.status}>{row.value!==null?formatted(row.code,row.value):row.finding?'نیازمند بررسی':labels[row.status]}</b><ChevronDown size={17}/></summary>
           <p>{row.formula} · {row.role}</p><p>منبع مورد نیاز: {row.source}</p>
           {row.inputs&&<p>{row.estimate?'برآورد مکانی':'محاسبه از نقشه'}: {locationMethods[row.code]} ورودی‌ها: {row.inputs.map(value=>number(value,3)).join(' و ')} · <button onClick={()=>guide.current?.showModal()}>منابع مکانی</button></p>}
+          {row.ara&&<p>منبع: بستهٔ دادهٔ آرا · {row.ara.note} · کیفیت داده: {row.ara.quality||'—'}{row.ara.level?` · سطح ${row.ara.level}`:''}</p>}
           {row.finding&&<p>{row.finding.evidence} · {row.finding.year} · <a href={row.finding.url} target="_blank" rel="noreferrer">بررسی سند اصلی</a> · {formatted(row.code,row.finding.value)} <button onClick={()=>setFindings({...findings,[row.code]:{...findings[row.code],confirmed:!findings[row.code].confirmed}})}>{row.finding.confirmed?'لغو تأیید':'سند را بررسی کردم؛ افزودن به گزارش'}</button></p>}
         </details>)}
       </>}
@@ -132,7 +143,7 @@ export function Dashboard(){
           </details>:null
         })}
       </div>}
-      {tab===3&&<GeographyDetails area={area}/>}
+      {tab===3&&<GeographyDetails area={area} rows={rows}/>}
     </section>
     <footer>محله‌نما · {number(totals.cities)} رکورد شهری و {number(totals.districts)} محدوده <button onClick={()=>guide.current?.showModal()}>پوشش داده‌ها و منابع</button></footer>
   </main>

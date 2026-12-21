@@ -1,4 +1,6 @@
 node_modules/
 .local/
+dist/
+shots/
 # Local Netlify folder
 .netlify
