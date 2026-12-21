@@ -29,7 +29,7 @@ export type Geography = {
   matched?: boolean
   demographics?: Partial<Record<keyof typeof demographicFields, number>>
   places: Place[]
-  source: 'OSM' | 'IGD' | 'GeoNames'
+  source: 'OSM' | 'IGD' | 'GeoNames' | 'Wikipedia'
   region?: number
   population: number | null
   area: number | null
